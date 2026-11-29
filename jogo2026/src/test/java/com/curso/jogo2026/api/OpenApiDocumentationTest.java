@@ -1,0 +1,64 @@
+package com.curso.jogo2026.api;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.hamcrest.Matchers.startsWith;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class OpenApiDocumentationTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Test
+    void devePublicarContratoOpenApiComRotasEssenciais() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openapi", startsWith("3.")))
+                .andExpect(jsonPath("$.info.title").value("GamePort API"))
+                .andExpect(jsonPath("$.info.version").value("1.0.0"))
+                .andExpect(jsonPath("$.paths['/api/generos/{id}'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/generos/{id}'].put").exists())
+                .andExpect(jsonPath("$.paths['/api/jogos/{id}'].get.summary")
+                        .value("Consultar jogo por ID"))
+                .andExpect(jsonPath("$.paths['/api/jogos/{id}'].get.responses['404'].content")
+                        .exists())
+                .andExpect(jsonPath("$.paths['/api/jogos/{id}'].delete").exists())
+                .andExpect(jsonPath("$.paths['/api/jogos/{id}/estoque/entradas'].post")
+                        .exists())
+                .andExpect(jsonPath("$.paths['/api/jogos/{id}/estoque/saidas'].post")
+                        .exists())
+                .andExpect(jsonPath("$.paths['/api/desenvolvedoras'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/pessoas'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/clientes/{id}'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/colaboradores'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/fornecedores'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/vendas/{id}/itens'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/vendas/{id}/finalizacao'].post").exists())
+                .andExpect(jsonPath("$.components.schemas.VendaResponse").exists())
+                .andExpect(jsonPath("$.components.schemas.PessoaRequest").exists())
+                .andExpect(jsonPath("$.paths['/api/health'].get").exists())
+                .andExpect(jsonPath("$.components.schemas.JogoRequest").exists())
+                .andExpect(jsonPath("$.components.schemas.JogoResponse").exists())
+                .andExpect(jsonPath("$.components.schemas.ApiError").exists())
+                .andExpect(jsonPath("$.components.securitySchemes.basicAuth.type")
+                        .value("http"))
+                .andExpect(jsonPath("$.components.securitySchemes.basicAuth.scheme")
+                        .value("basic"))
+                .andExpect(jsonPath("$.paths['/api/jogos'].get.security[0].basicAuth")
+                        .exists())
+                .andExpect(jsonPath("$.paths['/api/contas-acesso'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/contas-acesso/me'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/contas-acesso/me/senha'].put").exists());
+    }
+}

@@ -2,11 +2,20 @@
   "info": {
     "_postman_id": "a10b76f1-09ce-4c71-a3c1-8912a06a1001",
     "name": "GamePort - Aula 10 Pessoas e Vendas",
-    "description": "Fluxo de teste da Aula 10: CPF/CNPJ válidos, papéis por composição, fornecedor, preço histórico, finalização transacional e cancelamento.",
+    "description": "Fluxo da Aula 10 protegido por HTTP Basic. Primeiro crie uma conta na coleção GamePort - Aula 12 Autenticacao e configure authLogin/authPassword nesta coleção. Depois execute os fluxos de pessoas, vendas e estoque.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "basic",
+    "basic": [
+      { "key": "username", "value": "{{authLogin}}", "type": "string" },
+      { "key": "password", "value": "{{authPassword}}", "type": "string" }
+    ]
   },
   "variable": [
     { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "authLogin", "value": "" },
+    { "key": "authPassword", "value": "" },
     { "key": "generoId", "value": "" },
     { "key": "clienteId", "value": "" },
     { "key": "pessoaClienteId", "value": "" },

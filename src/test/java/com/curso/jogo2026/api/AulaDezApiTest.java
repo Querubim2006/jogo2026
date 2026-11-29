@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@Transactional @SpringBootTest @AutoConfigureMockMvc @ActiveProfiles("test")
+@Transactional @SpringBootTest @AutoConfigureMockMvc(addFilters = false) @ActiveProfiles("test")
 class AulaDezApiTest {
     @Autowired MockMvc mockMvc;
     @Test void rejeitaCpfComDigitoVerificadorInvalidoNaApi() throws Exception {
