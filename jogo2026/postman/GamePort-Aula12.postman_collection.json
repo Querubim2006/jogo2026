@@ -1,0 +1,111 @@
+{
+  "info": {
+    "_postman_id": "a12b76f1-09ce-4c71-a3c1-8912a06a1001",
+    "name": "GamePort - Aula 12 Autenticacao",
+    "description": "Laboratorio Aula 12: bootstrap publico, HTTP Basic, consulta da propria conta e alteracao de senha. Use somente credenciais e CPF de teste local; preencha as variaveis antes de executar.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 - Health publico",
+      "request": {
+        "method": "GET",
+        "auth": { "type": "noauth" },
+        "url": "{{baseUrl}}/api/health"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Health publico retorna 200', function () { pm.response.to.have.status(200); });"] } }]
+    },
+    {
+      "name": "02 - OpenAPI publico",
+      "request": {
+        "method": "GET",
+        "auth": { "type": "noauth" },
+        "url": "{{baseUrl}}/v3/api-docs"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('OpenAPI publico retorna 200', function () { pm.response.to.have.status(200); });"] } }]
+    },
+    {
+      "name": "03 - Rota de jogos sem credencial retorna 401",
+      "request": {
+        "method": "GET",
+        "auth": { "type": "noauth" },
+        "url": "{{baseUrl}}/api/jogos"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Rota protegida retorna 401 anonimo', function () { pm.response.to.have.status(401); });"] } }]
+    },
+    {
+      "name": "04 - Criar pessoa para bootstrap",
+      "request": {
+        "method": "POST",
+        "auth": { "type": "noauth" },
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"nome\": \"{{nomePessoa}}\",\n  \"email\": \"{{emailPessoa}}\",\n  \"cpf\": \"{{cpfPessoa}}\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/pessoas"
+      },
+      "event": [
+        { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["function dv(s,w){var n=0;for(var i=0;i<s.length;i++)n+=Number(s[i])*w[i];var r=n%11;return r<2?0:11-r;}", "function cpf(){var b=String(Math.floor(100000000+Math.random()*900000000));var d1=dv(b,[10,9,8,7,6,5,4,3,2]);var x=b+d1;return x+dv(x,[11,10,9,8,7,6,5,4,3,2]);}", "pm.collectionVariables.set('cpfPessoa',cpf());pm.collectionVariables.set('emailPessoa','bootstrap'+Date.now()+'@example.com');"] } },
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Pessoa criada', function () { pm.response.to.have.status(201); });", "if (pm.response.code === 201) { pm.collectionVariables.set('pessoaId', pm.response.json().id); }"] } }
+      ]
+    },
+    {
+      "name": "05 - Criar conta de acesso",
+      "request": {
+        "method": "POST",
+        "auth": { "type": "noauth" },
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"pessoaId\": {{pessoaId}},\n  \"login\": \"{{authLogin}}\",\n  \"senha\": \"{{authPassword}}\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/contas-acesso"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Conta criada sem expor credenciais', function () { pm.response.to.have.status(201); pm.expect(pm.response.json()).not.to.have.property('senha'); pm.expect(pm.response.json()).not.to.have.property('senhaHash'); });"] } }]
+    },
+    {
+      "name": "06 - Consultar minha conta com Basic",
+      "request": {
+        "method": "GET",
+        "auth": { "type": "basic", "basic": [{ "key": "username", "value": "{{authLogin}}", "type": "string" }, { "key": "password", "value": "{{authPassword}}", "type": "string" }] },
+        "url": "{{baseUrl}}/api/contas-acesso/me"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Basic valido retorna a conta sem senha ou hash', function () { pm.response.to.have.status(200); pm.expect(pm.response.json()).not.to.have.property('senha'); pm.expect(pm.response.json()).not.to.have.property('senhaHash'); });"] } }]
+    },
+    {
+      "name": "07 - Senha incorreta retorna 401",
+      "request": {
+        "method": "GET",
+        "auth": { "type": "basic", "basic": [{ "key": "username", "value": "{{authLogin}}", "type": "string" }, { "key": "password", "value": "{{wrongPassword}}", "type": "string" }] },
+        "url": "{{baseUrl}}/api/contas-acesso/me"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Senha incorreta retorna 401', function () { pm.response.to.have.status(401); });"] } }]
+    },
+    {
+      "name": "08 - Alterar senha",
+      "request": {
+        "method": "PUT",
+        "auth": { "type": "basic", "basic": [{ "key": "username", "value": "{{authLogin}}", "type": "string" }, { "key": "password", "value": "{{authPassword}}", "type": "string" }] },
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"senhaAtual\": \"{{authPassword}}\",\n  \"novaSenha\": \"{{novaSenha}}\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/contas-acesso/me/senha"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Senha alterada', function () { pm.response.to.have.status(204); });", "if (pm.response.code === 204) { pm.collectionVariables.set('authPassword', pm.collectionVariables.get('novaSenha')); }"] } }]
+    },
+    {
+      "name": "09 - Confirmar senha nova",
+      "request": {
+        "method": "GET",
+        "auth": { "type": "basic", "basic": [{ "key": "username", "value": "{{authLogin}}", "type": "string" }, { "key": "password", "value": "{{authPassword}}", "type": "string" }] },
+        "url": "{{baseUrl}}/api/contas-acesso/me"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Senha nova autentica', function () { pm.response.to.have.status(200); });"] } }]
+    }
+  ],
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "nomePessoa", "value": "Operador de teste" },
+    { "key": "emailPessoa", "value": "" },
+    { "key": "cpfPessoa", "value": "" },
+    { "key": "pessoaId", "value": "" },
+    { "key": "authLogin", "value": "" },
+    { "key": "authPassword", "value": "" },
+    { "key": "wrongPassword", "value": "senha-incorreta-teste" },
+    { "key": "novaSenha", "value": "" }
+  ]
+}

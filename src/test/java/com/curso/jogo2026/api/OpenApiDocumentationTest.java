@@ -50,6 +50,14 @@ class OpenApiDocumentationTest {
                 .andExpect(jsonPath("$.paths['/api/health'].get").exists())
                 .andExpect(jsonPath("$.components.schemas.JogoRequest").exists())
                 .andExpect(jsonPath("$.components.schemas.JogoResponse").exists())
-                .andExpect(jsonPath("$.components.schemas.ApiError").exists());
+                .andExpect(jsonPath("$.components.schemas.ApiError").exists())
+                .andExpect(jsonPath("$.components.securitySchemes.basicAuth.type")
+                        .value("http"))
+                .andExpect(jsonPath("$.components.securitySchemes.basicAuth.scheme")
+                        .value("basic"))
+                .andExpect(jsonPath("$.security[0].basicAuth").exists())
+                .andExpect(jsonPath("$.paths['/api/contas-acesso'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/contas-acesso/me'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/contas-acesso/me/senha'].put").exists());
     }
 }

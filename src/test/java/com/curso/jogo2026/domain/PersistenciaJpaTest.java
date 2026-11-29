@@ -69,7 +69,7 @@ class PersistenciaJpaTest {
                 .createNativeQuery("select count(*) from databasechangelog")
                 .getSingleResult();
 
-        assertEquals(27L, total.longValue());
+        assertEquals(33L, total.longValue());
     }
 
     @Test
