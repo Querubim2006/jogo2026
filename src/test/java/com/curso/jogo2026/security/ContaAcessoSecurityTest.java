@@ -7,7 +7,20 @@ import com.curso.jogo2026.repository.ContaAcessoRepository;
 import com.curso.jogo2026.repository.PessoaRepository;
 import com.curso.jogo2026.service.ContaAcessoService;
 import com.curso.jogo2026.service.PessoaService;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.time.LocalDate;
+import javax.crypto.spec.SecretKeySpec;
+import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.security.oauth2.jwt.JwtException;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -19,7 +32,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -40,6 +52,9 @@ class ContaAcessoSecurityTest {
     @Autowired ContaAcessoRepository contaAcessoRepository;
     @Autowired PessoaRepository pessoaRepository;
     @Autowired PasswordEncoder passwordEncoder;
+    @Autowired JwtDecoder jwtDecoder;
+    @Autowired JwtEncoder jwtEncoder;
+    @Autowired Clock jwtClock;
 
     @Test
     void deixaInfraestruturaPublicaEProtegeJogos() throws Exception {
@@ -65,7 +80,7 @@ class ContaAcessoSecurityTest {
     }
 
     @Test
-    void criaContaPublicamenteComHashEPermiteConsultaComBasic() throws Exception {
+    void criaContaPublicamenteEmiteJwtEPermiteConsultaComBearer() throws Exception {
         Pessoa pessoa = criarPessoa();
         String login = "operador." + System.nanoTime();
 
@@ -84,7 +99,16 @@ class ContaAcessoSecurityTest {
         assertTrue(conta.getSenhaHash().startsWith("{bcrypt}"));
         assertTrue(passwordEncoder.matches(SENHA, conta.getSenhaHash()));
 
-        mockMvc.perform(get("/api/contas-acesso/me").with(httpBasic(login, SENHA)))
+        String token = obterToken(login, SENHA);
+        Jwt jwt = jwtDecoder.decode(token);
+        assertTrue("HS256".equals(jwt.getHeaders().get("alg")));
+        assertTrue(jwt.getIssuer().toString().equals("https://gameport.test"));
+        assertTrue(jwt.getSubject().equals(login));
+        assertTrue(jwt.getId() != null && !jwt.getId().isBlank());
+        assertTrue(jwt.getIssuedAt() != null && jwt.getExpiresAt() != null);
+        assertTrue(jwt.getClaimAsStringList("perfis").contains("OPERADOR"));
+
+        mockMvc.perform(get("/api/contas-acesso/me").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.login").value(login))
                 .andExpect(jsonPath("$.senha").doesNotExist())
@@ -92,17 +116,66 @@ class ContaAcessoSecurityTest {
     }
 
     @Test
-    void rejeitaSenhaIncorretaEContaBloqueada() throws Exception {
+    void rejeitaLoginInvalidoEContaBloqueada() throws Exception {
         ContaAcesso conta = criarConta();
 
-        mockMvc.perform(get("/api/contas-acesso/me")
-                        .with(httpBasic(conta.getLogin(), "senha-que-nao-e-correta")))
+        mockMvc.perform(post("/api/autenticacao/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\"%s\",\"senha\":\"senha-que-nao-e-correta\"}"
+                                .formatted(conta.getLogin())))
                 .andExpect(status().isUnauthorized());
 
         conta.bloquear();
         contaAcessoRepository.saveAndFlush(conta);
+        mockMvc.perform(post("/api/autenticacao/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\"%s\",\"senha\":\"%s\"}"
+                                .formatted(conta.getLogin(), SENHA)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void rejeitaTokenInvalidoExpiradoEBasic() throws Exception {
         mockMvc.perform(get("/api/contas-acesso/me")
-                        .with(httpBasic(conta.getLogin(), SENHA)))
+                        .header("Authorization", "Bearer token.invalido"))
+                .andExpect(status().isUnauthorized());
+
+        byte[] chaveDiferente = "outra-chave-de-teste-com-32-bytes!"
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        JwtEncoder encoderComOutraChave = new NimbusJwtEncoder(
+                new ImmutableSecret<>(new SecretKeySpec(chaveDiferente, "HmacSHA256")));
+        Instant instante = jwtClock.instant();
+        String tokenAssinadoComOutraChave = encoderComOutraChave.encode(
+                JwtEncoderParameters.from(JwtClaimsSet.builder()
+                        .issuer("https://gameport.test")
+                        .subject("operador-teste")
+                        .id("assinatura-invalida")
+                        .issuedAt(instante)
+                        .expiresAt(instante.plusSeconds(600))
+                        .claim("perfis", List.of("OPERADOR"))
+                        .build())).getTokenValue();
+        mockMvc.perform(get("/api/contas-acesso/me")
+                        .header("Authorization", "Bearer " + tokenAssinadoComOutraChave))
+                .andExpect(status().isUnauthorized());
+
+        Instant now = jwtClock.instant();
+        String tokenExpirado = jwtEncoder.encode(JwtEncoderParameters.from(
+                JwtClaimsSet.builder()
+                        .issuer("https://gameport.test")
+                        .subject("operador-teste")
+                        .id("token-expirado")
+                        .issuedAt(now.minus(2, ChronoUnit.HOURS))
+                        .expiresAt(now.minus(1, ChronoUnit.HOURS))
+                        .claim("perfis", List.of("OPERADOR"))
+                        .build())).getTokenValue();
+        org.junit.jupiter.api.Assertions.assertThrows(
+                JwtException.class, () -> jwtDecoder.decode(tokenExpirado));
+        mockMvc.perform(get("/api/contas-acesso/me")
+                        .header("Authorization", "Bearer " + tokenExpirado))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/contas-acesso/me")
+                        .header("Authorization", "Basic dGVzdGU6c2VuaGE="))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -110,8 +183,9 @@ class ContaAcessoSecurityTest {
     void permiteAlterarSenhaERejeitaCredencialAntiga() throws Exception {
         ContaAcesso conta = criarConta();
 
+        String token = obterToken(conta.getLogin(), SENHA);
         mockMvc.perform(put("/api/contas-acesso/me/senha")
-                        .with(httpBasic(conta.getLogin(), SENHA))
+                        .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"senhaAtual":"%s","novaSenha":"%s"}
@@ -119,11 +193,21 @@ class ContaAcessoSecurityTest {
                 .andExpect(status().isNoContent());
 
         mockMvc.perform(get("/api/contas-acesso/me")
-                        .with(httpBasic(conta.getLogin(), SENHA)))
-                .andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/api/contas-acesso/me")
-                        .with(httpBasic(conta.getLogin(), NOVA_SENHA)))
+                        .header("Authorization", "Bearer " + obterToken(conta.getLogin(), NOVA_SENHA)))
                 .andExpect(status().isOk());
+    }
+
+    private String obterToken(String login, String senha) throws Exception {
+        String resposta = mockMvc.perform(post("/api/autenticacao/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\"%s\",\"senha\":\"%s\"}"
+                                .formatted(login, senha)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andExpect(jsonPath("$.expiresIn").value(1800))
+                .andReturn().getResponse().getContentAsString();
+        return com.fasterxml.jackson.databind.json.JsonMapper.builder().build()
+                .readTree(resposta).get("accessToken").asText();
     }
 
     private ContaAcesso criarConta() {

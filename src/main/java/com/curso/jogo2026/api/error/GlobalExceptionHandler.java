@@ -4,6 +4,7 @@ package com.curso.jogo2026.api.error;
 import com.curso.jogo2026.exception.RecursoDuplicadoException;
 import com.curso.jogo2026.exception.RecursoEmUsoException;
 import com.curso.jogo2026.exception.RecursoNaoEncontradoException;
+import com.curso.jogo2026.exception.CredenciaisInvalidasException;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -22,6 +23,20 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(CredenciaisInvalidasException.class)
+    public ResponseEntity<ApiError> tratarCredenciaisInvalidas(
+            CredenciaisInvalidasException ex,
+            HttpServletRequest request
+    ) {
+        return criarResposta(
+                HttpStatus.UNAUTHORIZED,
+                "Unauthorized",
+                ex.getMessage(),
+                request,
+                Map.of()
+        );
+    }
 
     @ExceptionHandler(RecursoNaoEncontradoException.class)
     public ResponseEntity<ApiError> tratarNaoEncontrado(

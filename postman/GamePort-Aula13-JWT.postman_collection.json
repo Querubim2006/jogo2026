@@ -1,0 +1,449 @@
+{
+  "info": {
+    "_postman_id": "a13b76f1-09ce-4c71-a3c1-8912a06a1001",
+    "name": "GamePort - Aula 13 JWT",
+    "description": "Aula 13: bootstrap da conta, login JWT, Bearer, credenciais invalidas, token adulterado e troca de senha. Execute em ordem e use apenas base local/teste.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 - Health publico",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/health",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Health retorna 200',function(){pm.response.to.have.status(200);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - OpenAPI publico",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v3/api-docs",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('OpenAPI publica Bearer JWT',function(){pm.response.to.have.status(200);var d=pm.response.json();pm.expect(d.components.securitySchemes.bearerAuth.scheme).to.eql('bearer');pm.expect(d.components.securitySchemes.bearerAuth.bearerFormat).to.eql('JWT');});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Rota protegida sem token retorna 401",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/jogos",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Anonimo retorna 401',function(){pm.response.to.have.status(401);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Criar pessoa para conta inicial",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/pessoas",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"nome\":\"Operador GamePort\",\"email\":\"{{emailPessoa}}\",\"cpf\":\"{{cpfPessoa}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function dv(s,w){var n=0;for(var i=0;i<s.length;i++)n+=Number(s[i])*w[i];var r=n%11;return r<2?0:11-r;}",
+              "function cpf(){var b=String(Math.floor(100000000+Math.random()*900000000));var d=dv(b,[10,9,8,7,6,5,4,3,2]),x=b+d;return x+dv(x,[11,10,9,8,7,6,5,4,3,2]);}",
+              "pm.collectionVariables.set('cpfPessoa',cpf());pm.collectionVariables.set('emailPessoa','aula13-'+Date.now()+'@example.com');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Pessoa criada',function(){pm.response.to.have.status(201);});",
+              "if(pm.response.code===201)pm.collectionVariables.set('pessoaId',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Criar conta inicial OPERADOR",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/contas-acesso",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"pessoaId\":{{pessoaId}},\"login\":\"{{authLogin}}\",\"senha\":\"{{authPassword}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Conta criada sem expor hash',function(){pm.response.to.have.status(201);pm.expect(pm.response.json()).not.to.have.property('senhaHash');});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Login correto e guardar access token",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/autenticacao/login",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"login\":\"{{authLogin}}\",\"senha\":\"{{authPassword}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Emite Bearer JWT com 30 minutos',function(){pm.response.to.have.status(200);var d=pm.response.json();pm.expect(d.tokenType).to.eql('Bearer');pm.expect(d.expiresIn).to.eql(1800);pm.collectionVariables.set('accessToken',d.accessToken);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 - Credencial incorreta retorna 401",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/autenticacao/login",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"login\":\"{{authLogin}}\",\"senha\":\"{{wrongPassword}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login incorreto retorna 401',function(){pm.response.to.have.status(401);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 - Consultar propria conta com Bearer",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/contas-acesso/me",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Bearer consulta conta sem hash',function(){pm.response.to.have.status(200);pm.expect(pm.response.json()).not.to.have.property('senhaHash');});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 - HTTP Basic não autentica",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/contas-acesso/me",
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{authLogin}}",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{authPassword}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Basic retorna 401',function(){pm.response.to.have.status(401);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 - Token adulterado retorna 401",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/contas-acesso/me",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{tokenAdulterado}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "var partes=(pm.collectionVariables.get('accessToken')||'').split('.');if(partes.length===3){partes[2]=(partes[2][0]==='A'?'B':'A')+partes[2].slice(1);pm.collectionVariables.set('tokenAdulterado',partes.join('.'));}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('JWT com assinatura adulterada retorna 401',function(){pm.response.to.have.status(401);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 - Alterar senha usando Bearer",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/api/contas-acesso/me/senha",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"senhaAtual\":\"{{authPassword}}\",\"novaSenha\":\"{{novaSenha}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Senha alterada',function(){pm.response.to.have.status(204);});",
+              "if(pm.response.code===204)pm.collectionVariables.set('authPassword',pm.collectionVariables.get('novaSenha'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 - Login com senha nova",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/autenticacao/login",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"login\":\"{{authLogin}}\",\"senha\":\"{{authPassword}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Nova senha emite JWT',function(){pm.response.to.have.status(200);pm.collectionVariables.set('accessToken',pm.response.json().accessToken);});"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "pessoaId",
+      "value": ""
+    },
+    {
+      "key": "emailPessoa",
+      "value": ""
+    },
+    {
+      "key": "cpfPessoa",
+      "value": ""
+    },
+    {
+      "key": "authLogin",
+      "value": "operador.aula13"
+    },
+    {
+      "key": "authPassword",
+      "value": "SenhaSegura-Aula13"
+    },
+    {
+      "key": "wrongPassword",
+      "value": "SenhaErrada-Aula13"
+    },
+    {
+      "key": "novaSenha",
+      "value": "NovaSenhaSegura-Aula13"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "tokenAdulterado",
+      "value": "token.invalido"
+    }
+  ]
+}

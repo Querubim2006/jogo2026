@@ -18,14 +18,15 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("GamePort API")
                         .description("API para cadastro, consulta e manutenção de jogos, "
-                                + "gêneros, desenvolvedoras e estoque. HTTP Basic é didático "
-                                + "nesta etapa e exige HTTPS fora do ambiente local.")
+                                + "gêneros, desenvolvedoras e estoque. Tokens Bearer JWT "
+                                + "são assinados e não criptografam o payload.")
                         .version("1.0.0")
                         .contact(new Contact().name("Projeto GamePort")))
                 .components(new Components()
-                        .addSecuritySchemes("basicAuth", new SecurityScheme()
+                        .addSecuritySchemes("bearerAuth", new SecurityScheme()
                                 .type(SecurityScheme.Type.HTTP)
-                                .scheme("basic")))
-                .addSecurityItem(new SecurityRequirement().addList("basicAuth"));
+                                .scheme("bearer")
+                                .bearerFormat("JWT")))
+                .addSecurityItem(new SecurityRequirement().addList("bearerAuth"));
     }
 }
