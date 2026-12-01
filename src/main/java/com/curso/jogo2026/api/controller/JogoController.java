@@ -170,7 +170,7 @@ public class JogoController {
         return mapper.toResponse(service.registrarSaidaEstoque(id, request.quantidade()));
     }
 
-    @Operation(summary = "Excluir jogo", description = "Remove fisicamente o jogo do cadastro.")
+    @Operation(summary = "Excluir jogo", description = "Requer perfil ADMINISTRADOR. Remove fisicamente o jogo do cadastro.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Jogo excluído; resposta sem corpo"),
             @ApiResponse(responseCode = "404", description = "Jogo não encontrado",

@@ -1,0 +1,114 @@
+{
+  "info": {
+    "_postman_id": "a14b44d2-5862-4c6f-9f70-9f6fd8c74114",
+    "name": "GamePort - Aula 14 Autorizacao",
+    "description": "Teste a política OPERADOR/ADMINISTRADOR. Configure adminLogin e adminPassword com os valores locais do bootstrap; não exporte segredos reais.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 - Health publico",
+      "request": {"method": "GET", "url": "{{baseUrl}}/api/health", "auth": {"type": "noauth"}},
+      "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Health publico retorna 200',function(){pm.response.to.have.status(200);});"]}}]
+    },
+    {
+      "name": "02 - Login ADMINISTRADOR",
+      "request": {
+        "method": "POST", "url": "{{baseUrl}}/api/autenticacao/login", "auth": {"type": "noauth"},
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {"mode": "raw", "raw": "{\"login\":\"{{adminLogin}}\",\"senha\":\"{{adminPassword}}\"}", "options": {"raw": {"language": "json"}}}
+      },
+      "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Login administrativo retorna JWT',function(){pm.response.to.have.status(200);var r=pm.response.json();pm.expect(r.accessToken).to.be.a('string');pm.collectionVariables.set('adminToken',r.accessToken);});"]}}]
+    },
+    {
+      "name": "03 - Rota de jogos sem token (401)",
+      "request": {"method": "GET", "url": "{{baseUrl}}/api/jogos", "auth": {"type": "noauth"}},
+      "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Sem token retorna 401',function(){pm.response.to.have.status(401);});"]}}]
+    },
+    {
+      "name": "03 - Consultar conta administrativa",
+      "request": {"method": "GET", "url": "{{baseUrl}}/api/contas-acesso/me", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{adminToken}}", "type": "string"}]}},
+      "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Conta admin possui os dois perfis',function(){pm.response.to.have.status(200);var r=pm.response.json();pm.expect(r.perfis).to.include('OPERADOR');pm.expect(r.perfis).to.include('ADMINISTRADOR');pm.collectionVariables.set('adminAccountId',r.id);});"]}}]
+    },
+    {
+      "name": "04 - Criar pessoa para OPERADOR",
+      "request": {
+        "method": "POST", "url": "{{baseUrl}}/api/pessoas", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{adminToken}}", "type": "string"}]},
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {"mode": "raw", "raw": "{\"nome\":\"Operador Aula 14\",\"email\":\"{{emailPessoa}}\",\"cpf\":\"{{cpfPessoa}}\"}", "options": {"raw": {"language": "json"}}}
+      },
+      "event": [
+        {"listen": "prerequest", "script": {"type": "text/javascript", "exec": ["function dv(s,w){var n=0;for(var i=0;i<s.length;i++)n+=Number(s[i])*w[i];var r=n%11;return r<2?0:11-r;}function cpf(){var b=String(Math.floor(100000000+Math.random()*900000000));var d=dv(b,[10,9,8,7,6,5,4,3,2]),x=b+d;return x+dv(x,[11,10,9,8,7,6,5,4,3,2]);}pm.collectionVariables.set('cpfPessoa',cpf());pm.collectionVariables.set('emailPessoa','aula14-'+Date.now()+'@example.com');"]}},
+        {"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Pessoa criada',function(){pm.response.to.have.status(201);});if(pm.response.code===201)pm.collectionVariables.set('pessoaId',pm.response.json().id);"]}}
+      ]
+    },
+    {
+      "name": "05 - ADMIN cria conta OPERADOR",
+      "request": {
+        "method": "POST", "url": "{{baseUrl}}/api/contas-acesso", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{adminToken}}", "type": "string"}]},
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {"mode": "raw", "raw": "{\"pessoaId\":{{pessoaId}},\"login\":\"{{operatorLogin}}\",\"senha\":\"{{operatorPassword}}\"}", "options": {"raw": {"language": "json"}}}
+      },
+      "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Admin cria conta OPERADOR (201)',function(){pm.response.to.have.status(201);var r=pm.response.json();pm.expect(r.perfis).to.include('OPERADOR');pm.expect(r.perfis).not.to.include('ADMINISTRADOR');pm.collectionVariables.set('operatorAccountId',r.id);});"]}}]
+    },
+    {
+      "name": "06 - Login OPERADOR",
+      "request": {"method": "POST", "url": "{{baseUrl}}/api/autenticacao/login", "auth": {"type": "noauth"}, "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"login\":\"{{operatorLogin}}\",\"senha\":\"{{operatorPassword}}\"}", "options": {"raw": {"language": "json"}}}},
+      "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Login de operador retorna JWT',function(){pm.response.to.have.status(200);pm.collectionVariables.set('operatorToken',pm.response.json().accessToken);});"]}}]
+    },
+    {
+      "name": "07 - OPERADOR acessa jogos (200)",
+      "request": {"method": "GET", "url": "{{baseUrl}}/api/jogos", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{operatorToken}}", "type": "string"}]}},
+      "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Operador acessa rota cotidiana',function(){pm.response.to.have.status(200);});"]}}]
+    },
+    {
+      "name": "08 - OPERADOR tenta criar conta (403)",
+      "request": {"method": "POST", "url": "{{baseUrl}}/api/contas-acesso", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{operatorToken}}", "type": "string"}]}, "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"pessoaId\":{{pessoaId}},\"login\":\"nao-deve-criar\",\"senha\":\"{{operatorPassword}}\"}", "options": {"raw": {"language": "json"}}}},
+      "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Operador não administra contas (403)',function(){pm.response.to.have.status(403);});"]}}]
+    },
+    {
+      "name": "09 - OPERADOR tenta alterar perfis (403)",
+      "request": {"method": "PUT", "url": "{{baseUrl}}/api/contas-acesso/{{operatorAccountId}}/perfis", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{operatorToken}}", "type": "string"}]}, "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"perfis\":[\"OPERADOR\",\"ADMINISTRADOR\"]}", "options": {"raw": {"language": "json"}}}},
+      "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Operador não altera perfis (403)',function(){pm.response.to.have.status(403);});"]}}]
+    },
+    {
+      "name": "10 - ADMIN tenta bloquear a si mesmo (400)",
+      "request": {"method": "PUT", "url": "{{baseUrl}}/api/contas-acesso/{{adminAccountId}}/status", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{adminToken}}", "type": "string"}]}, "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"status\":\"BLOQUEADA\"}", "options": {"raw": {"language": "json"}}}},
+      "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Admin não bloqueia a própria conta (400)',function(){pm.response.to.have.status(400);});"]}}]
+    },
+    {
+      "name": "11 - ADMIN tenta remover o próprio último perfil ADMIN (400)",
+      "request": {"method": "PUT", "url": "{{baseUrl}}/api/contas-acesso/{{adminAccountId}}/perfis", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{adminToken}}", "type": "string"}]}, "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"perfis\":[\"OPERADOR\"]}", "options": {"raw": {"language": "json"}}}},
+      "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Sistema preserva o último administrador (400)',function(){pm.response.to.have.status(400);});"]}}]
+    },
+    {
+      "name": "12 - ADMIN adiciona perfil ao operador (200)",
+      "request": {"method": "PUT", "url": "{{baseUrl}}/api/contas-acesso/{{operatorAccountId}}/perfis", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{adminToken}}", "type": "string"}]}, "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"perfis\":[\"OPERADOR\",\"ADMINISTRADOR\"]}", "options": {"raw": {"language": "json"}}}},
+      "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Admin altera perfis da conta (200)',function(){pm.response.to.have.status(200);pm.expect(pm.response.json().perfis).to.include('ADMINISTRADOR');});"]}}]
+    },
+    {
+      "name": "13 - OPERADOR faz login novamente após mudança de perfil",
+      "request": {"method": "POST", "url": "{{baseUrl}}/api/autenticacao/login", "auth": {"type": "noauth"}, "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"login\":\"{{operatorLogin}}\",\"senha\":\"{{operatorPassword}}\"}", "options": {"raw": {"language": "json"}}}},
+      "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Novo login emite token com perfil atualizado',function(){pm.response.to.have.status(200);pm.collectionVariables.set('operatorToken',pm.response.json().accessToken);});"]}}]
+    },
+    {
+      "name": "14 - Novo token tem authority administrativa (200)",
+      "request": {"method": "PUT", "url": "{{baseUrl}}/api/contas-acesso/{{operatorAccountId}}/status", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{operatorToken}}", "type": "string"}]}, "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"status\":\"ATIVA\"}", "options": {"raw": {"language": "json"}}}},
+      "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Perfil alterado só vale depois de novo login',function(){pm.response.to.have.status(200);});"]}}]
+    }
+  ],
+  "variable": [
+    {"key": "baseUrl", "value": "http://localhost:8080"},
+    {"key": "adminLogin", "value": ""},
+    {"key": "adminPassword", "value": ""},
+    {"key": "adminToken", "value": ""},
+    {"key": "adminAccountId", "value": ""},
+    {"key": "operatorLogin", "value": "operador.aula14"},
+    {"key": "operatorPassword", "value": "SenhaOperador-Aula14"},
+    {"key": "operatorToken", "value": ""},
+    {"key": "operatorAccountId", "value": ""},
+    {"key": "pessoaId", "value": ""},
+    {"key": "emailPessoa", "value": ""},
+    {"key": "cpfPessoa", "value": ""}
+  ]
+}

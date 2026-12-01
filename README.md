@@ -1,4 +1,10 @@
-#Tema do projeto
+# Tema do projeto
+
+## Aula 14 — autorização por perfis
+
+As rotas de negócio exigem JWT Bearer. `OPERADOR` acessa as operações cotidianas; `ADMINISTRADOR` também pode criar e administrar contas e excluir recursos. A política e os passos do bootstrap estão em [`docs/aula14-gameport.md`](docs/aula14-gameport.md). A coleção Postman desta etapa está em [`postman/GamePort-Aula14-Autorizacao.postman_collection.json`](postman/GamePort-Aula14-Autorizacao.postman_collection.json).
+
+O bootstrap administrativo fica desativado por padrão. Configure as variáveis `INITIAL_ADMIN_*` somente no `.env` local, habilite `INITIAL_ADMIN_ENABLED=true` durante a primeira inicialização e volte a flag para `false` depois. Nunca inclua senha real no Git.
 
 ##Identificação
 

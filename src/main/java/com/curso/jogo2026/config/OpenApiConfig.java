@@ -17,9 +17,9 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .info(new Info()
                         .title("GamePort API")
-                        .description("API para cadastro, consulta e manutenção de jogos, "
-                                + "gêneros, desenvolvedoras e estoque. Tokens Bearer JWT "
-                                + "são assinados e não criptografam o payload.")
+                        .description("API GamePort protegida por JWT Bearer. OPERADOR acessa "
+                                + "as operações cotidianas; ADMINISTRADOR também administra "
+                                + "contas e executa exclusões. O JWT é assinado e não criptografa o payload.")
                         .version("1.0.0")
                         .contact(new Contact().name("Projeto GamePort")))
                 .components(new Components()

@@ -10,6 +10,7 @@ import com.curso.jogo2026.repository.JogoRepository;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.List;
 
@@ -85,6 +86,7 @@ public class DesenvolvedoraService {
     }
 
     @Transactional
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public void excluir(Long id) {
         Desenvolvedora desenvolvedora = desenvolvedoraRepository
                 .findById(id)
