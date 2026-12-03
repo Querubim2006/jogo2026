@@ -6,4 +6,6 @@ public record TokenResponse(
         String accessToken,
         String tokenType,
         long expiresIn,
-        Instant expiresAt) { }
+        Instant expiresAt,
+        String refreshToken,
+        Instant refreshTokenExpiresAt) { }

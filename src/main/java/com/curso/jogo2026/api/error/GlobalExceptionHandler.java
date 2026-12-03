@@ -5,6 +5,7 @@ import com.curso.jogo2026.exception.RecursoDuplicadoException;
 import com.curso.jogo2026.exception.RecursoEmUsoException;
 import com.curso.jogo2026.exception.RecursoNaoEncontradoException;
 import com.curso.jogo2026.exception.CredenciaisInvalidasException;
+import com.curso.jogo2026.exception.RefreshTokenInvalidoException;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -36,6 +37,14 @@ public class GlobalExceptionHandler {
                 request,
                 Map.of()
         );
+    }
+
+    @ExceptionHandler(RefreshTokenInvalidoException.class)
+    public ResponseEntity<ApiError> tratarRefreshInvalido(
+            RefreshTokenInvalidoException ex,
+            HttpServletRequest request) {
+        return criarResposta(HttpStatus.UNAUTHORIZED, "Unauthorized",
+                "Refresh token inválido ou expirado", request, Map.of());
     }
 
     @ExceptionHandler(RecursoNaoEncontradoException.class)

@@ -1,5 +1,13 @@
 # Tema do projeto
 
+## Aula 16 — ciclo de vida dos tokens
+
+Login e renovação devolvem access token JWT e refresh token opaco rotativo. Consulte [`docs/aula16-gameport.md`](docs/aula16-gameport.md) e importe [`postman/GamePort-Aula16-Ciclo-Tokens.postman_collection.json`](postman/GamePort-Aula16-Ciclo-Tokens.postman_collection.json) para exercitar o ciclo. A migration Liquibase `011` registra apenas hashes SHA-256 dos refresh tokens.
+
+## Aula 15 — testes e cobertura
+
+A estratégia de testes do GamePort e os comandos para JaCoCo estão em [`docs/aula15-gameport.md`](docs/aula15-gameport.md). O teste unitário de `ContaAcesso` fica em `src/test/java/com/curso/jogo2026/domain/ContaAcessoTest.java`.
+
 ## Aula 14 — autorização por perfis
 
 As rotas de negócio exigem JWT Bearer. `OPERADOR` acessa as operações cotidianas; `ADMINISTRADOR` também pode criar e administrar contas e excluir recursos. A política e os passos do bootstrap estão em [`docs/aula14-gameport.md`](docs/aula14-gameport.md). A coleção Postman desta etapa está em [`postman/GamePort-Aula14-Autorizacao.postman_collection.json`](postman/GamePort-Aula14-Autorizacao.postman_collection.json).

@@ -27,6 +27,10 @@ public class TokenService {
     }
 
     public TokenAcesso emitir(Authentication authentication) {
+        return emitir(authentication, null);
+    }
+
+    public TokenAcesso emitir(Authentication authentication, String sessaoId) {
         Instant issuedAt = clock.instant();
         Instant expiresAt = issuedAt.plus(properties.expiration());
         List<String> profiles = authentication.getAuthorities().stream()
@@ -36,14 +40,17 @@ public class TokenService {
                 .sorted()
                 .toList();
 
-        JwtClaimsSet claims = JwtClaimsSet.builder()
+        JwtClaimsSet.Builder claimsBuilder = JwtClaimsSet.builder()
                 .issuer(properties.issuer())
                 .issuedAt(issuedAt)
                 .expiresAt(expiresAt)
                 .subject(authentication.getName())
                 .id(UUID.randomUUID().toString())
-                .claim("perfis", profiles)
-                .build();
+                .claim("perfis", profiles);
+        if (sessaoId != null && !sessaoId.isBlank()) {
+            claimsBuilder.claim("sid", sessaoId);
+        }
+        JwtClaimsSet claims = claimsBuilder.build();
 
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         String value = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();

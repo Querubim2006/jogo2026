@@ -4,6 +4,7 @@ import com.curso.jogo2026.domain.ContaAcesso;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import com.curso.jogo2026.domain.PerfilAcesso;
@@ -29,4 +30,10 @@ public interface ContaAcessoRepository extends JpaRepository<ContaAcesso, Long> 
             @Param("perfil") PerfilAcesso perfil,
             @Param("status") StatusContaAcesso status,
             @Param("pessoaStatus") Status pessoaStatus);
+
+    java.util.Optional<ContaAcesso> findDetalhadaByLoginIgnoreCase(String login);
+
+    @Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from ContaAcesso c where c.id = :id")
+    java.util.Optional<ContaAcesso> buscarPorIdParaAtualizacao(@Param("id") Long id);
 }
