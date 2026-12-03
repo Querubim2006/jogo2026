@@ -64,12 +64,12 @@ class PersistenciaJpaTest {
 
     @Test
     @Transactional
-    void deveRegistrarChangeSetsDasMigracoesAteAulaDez() {
+    void deveRegistrarChangeSetsDasMigracoesAteAulaDezesseis() {
         Number total = (Number) entityManager
                 .createNativeQuery("select count(*) from databasechangelog")
                 .getSingleResult();
 
-        assertEquals(33L, total.longValue());
+        assertEquals(35L, total.longValue());
     }
 
     @Test

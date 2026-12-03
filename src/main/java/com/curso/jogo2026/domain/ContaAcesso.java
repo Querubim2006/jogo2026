@@ -17,6 +17,7 @@ import jakarta.persistence.UniqueConstraint;
 import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Set;
+import java.util.Objects;
 
 @Entity
 @Table(name = "conta_acesso", uniqueConstraints =
@@ -79,6 +80,19 @@ public class ContaAcesso {
 
     public void bloquear() { this.status = StatusContaAcesso.BLOQUEADA; }
     public void ativar() { this.status = StatusContaAcesso.ATIVA; }
+
+    public void substituirPerfis(Set<PerfilAcesso> novosPerfis) {
+        if (novosPerfis == null || novosPerfis.isEmpty()
+                || novosPerfis.stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException("Informe ao menos um perfil válido");
+        }
+        perfis.clear();
+        perfis.addAll(novosPerfis);
+    }
+
+    public boolean possuiPerfil(PerfilAcesso perfil) {
+        return perfis.contains(perfil);
+    }
 
     public Long getId() { return id; }
     public Pessoa getPessoa() { return pessoa; }

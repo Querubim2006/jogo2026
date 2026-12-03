@@ -33,7 +33,7 @@ public class FornecedorController {
     @PutMapping("/{id}") @Operation(summary="Alterar fornecedor")
     @ApiResponses({@ApiResponse(responseCode="200",description="Fornecedor alterado"),@ApiResponse(responseCode="400",description="Dados inválidos",content=@Content(schema=@Schema(implementation=ApiError.class))),@ApiResponse(responseCode="404",description="Fornecedor não encontrado",content=@Content(schema=@Schema(implementation=ApiError.class))),@ApiResponse(responseCode="409",description="CNPJ já utilizado",content=@Content(schema=@Schema(implementation=ApiError.class)))})
     public FornecedorResponse alterar(@PathVariable Long id,@Valid @RequestBody FornecedorRequest request){return mapper.toResponse(service.alterar(id,request.razaoSocial(),request.cnpj()));}
-    @DeleteMapping("/{id}") @Operation(summary="Excluir fornecedor",description="Só é possível excluir quando não estiver associado a jogos.")
+    @DeleteMapping("/{id}") @Operation(summary="Excluir fornecedor",description="Requer perfil ADMINISTRADOR. Só é possível excluir quando não estiver associado a jogos.")
     @ApiResponses({@ApiResponse(responseCode="204",description="Fornecedor excluído"),@ApiResponse(responseCode="404",description="Fornecedor não encontrado",content=@Content(schema=@Schema(implementation=ApiError.class))),@ApiResponse(responseCode="409",description="Fornecedor associado a jogos",content=@Content(schema=@Schema(implementation=ApiError.class)))})
     public ResponseEntity<Void> excluir(@PathVariable Long id){service.excluir(id);return ResponseEntity.noContent().build();}
 }

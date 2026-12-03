@@ -1,0 +1,164 @@
+{
+  "info": {
+    "name": "GamePort - Aula 16 Ciclo de Tokens",
+    "description": "Refresh token opaco, rotação, replay e logout. Defina baseUrl, authLogin e authPassword antes de executar.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "authLogin", "value": "" },
+    { "key": "authPassword", "value": "" },
+    { "key": "accessToken", "value": "" },
+    { "key": "refreshToken", "value": "" },
+    { "key": "oldRefreshToken", "value": "" },
+    { "key": "refreshGlobalA", "value": "" },
+    { "key": "refreshGlobalB", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01 - Login e guardar access + refresh",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"login\": \"{{authLogin}}\",\n  \"senha\": \"{{authPassword}}\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/autenticacao/login"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Login retorna 200', () => pm.response.to.have.status(200));",
+        "const data = pm.response.json();",
+        "pm.collectionVariables.set('accessToken', data.accessToken);",
+        "pm.collectionVariables.set('refreshToken', data.refreshToken);",
+        "pm.test('Resposta contém os dois tokens e os vencimentos', () => { pm.expect(data.tokenType).to.eql('Bearer'); pm.expect(data.refreshToken).to.be.a('string').and.not.empty; pm.expect(data.refreshTokenExpiresAt).to.be.a('string').and.not.empty; });"
+      ] } }]
+    },
+    {
+      "name": "02 - Renovar e substituir par de tokens",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/autenticacao/refresh"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Refresh retorna 200', () => pm.response.to.have.status(200));",
+        "const previous = pm.collectionVariables.get('refreshToken');",
+        "const data = pm.response.json();",
+        "pm.collectionVariables.set('oldRefreshToken', previous);",
+        "pm.collectionVariables.set('refreshToken', data.refreshToken);",
+        "pm.collectionVariables.set('accessToken', data.accessToken);",
+        "pm.test('Refresh token foi rotacionado', () => pm.expect(data.refreshToken).not.eql(previous));"
+      ] } }]
+    },
+    {
+      "name": "03 - Reutilizar token antigo (esperado 401 e revoga família)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"refreshToken\": \"{{oldRefreshToken}}\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/autenticacao/refresh"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Replay retorna 401', () => pm.response.to.have.status(401));",
+        "pm.test('Mensagem de erro é genérica', () => pm.expect(pm.response.json().message).to.eql('Refresh token inválido ou expirado'));"
+      ] } }]
+    },
+    {
+      "name": "04 - Confirmar token atual da família revogado (esperado 401)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/autenticacao/refresh"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Família revogada retorna 401', () => pm.response.to.have.status(401));"] } }]
+    },
+    {
+      "name": "05 - Login para testar logout local",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"login\": \"{{authLogin}}\",\n  \"senha\": \"{{authPassword}}\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/autenticacao/login"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Login retorna 200', () => pm.response.to.have.status(200));",
+        "const data = pm.response.json(); pm.collectionVariables.set('accessToken', data.accessToken); pm.collectionVariables.set('refreshToken', data.refreshToken);"
+      ] } }]
+    },
+    {
+      "name": "06 - Logout local",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/autenticacao/logout"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Logout local retorna 204', () => pm.response.to.have.status(204));"] } }]
+    },
+    {
+      "name": "07 - Confirmar logout local (esperado 401)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/autenticacao/refresh"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Token após logout retorna 401', () => pm.response.to.have.status(401));"] } }]
+    },
+    {
+      "name": "08 - Criar primeira sessão para logout global",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"login\": \"{{authLogin}}\",\n  \"senha\": \"{{authPassword}}\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/autenticacao/login"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Login retorna 200', () => pm.response.to.have.status(200));",
+        "pm.collectionVariables.set('refreshGlobalA', pm.response.json().refreshToken);"
+      ] } }]
+    },
+    {
+      "name": "09 - Criar segunda sessão para logout global",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"login\": \"{{authLogin}}\",\n  \"senha\": \"{{authPassword}}\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/autenticacao/login"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Login retorna 200', () => pm.response.to.have.status(200));",
+        "const data = pm.response.json(); pm.collectionVariables.set('refreshGlobalB', data.refreshToken); pm.collectionVariables.set('accessToken', data.accessToken);"
+      ] } }]
+    },
+    {
+      "name": "10 - Logout global (todas as sessões da conta)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/api/autenticacao/logout-todos"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Logout global retorna 204', () => pm.response.to.have.status(204));"] } }]
+    },
+    {
+      "name": "11 - Confirmar primeira família revogada (esperado 401)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"refreshToken\": \"{{refreshGlobalA}}\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/autenticacao/refresh"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Família A revogada retorna 401', () => pm.response.to.have.status(401));"] } }]
+    },
+    {
+      "name": "12 - Confirmar segunda família revogada (esperado 401)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"refreshToken\": \"{{refreshGlobalB}}\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/autenticacao/refresh"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Família B revogada retorna 401', () => pm.response.to.have.status(401));"] } }]
+    }
+  ]
+}

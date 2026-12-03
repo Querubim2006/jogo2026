@@ -5,6 +5,9 @@ import com.curso.jogo2026.domain.Status;
 import com.curso.jogo2026.exception.RecursoDuplicadoException;
 import com.curso.jogo2026.exception.RecursoNaoEncontradoException;
 import com.curso.jogo2026.repository.PessoaRepository;
+import com.curso.jogo2026.repository.ContaAcessoRepository;
+import com.curso.jogo2026.domain.PerfilAcesso;
+import com.curso.jogo2026.domain.StatusContaAcesso;
 import org.springframework.data.domain.*;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -13,7 +16,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PessoaService {
     private final PessoaRepository repository;
-    public PessoaService(PessoaRepository repository) { this.repository = repository; }
+    private final ContaAcessoRepository contaAcessoRepository;
+    public PessoaService(PessoaRepository repository, ContaAcessoRepository contaAcessoRepository) {
+        this.repository = repository;
+        this.contaAcessoRepository = contaAcessoRepository;
+    }
 
     @Transactional public Pessoa cadastrar(Pessoa pessoa) {
         validarUnicidade(pessoa.getCpf(), pessoa.getEmail(), null);
@@ -36,6 +43,20 @@ public class PessoaService {
     @Transactional public Pessoa alterarStatus(Long id, Status status) {
         Pessoa pessoa = buscarPorId(id);
         if (status == null) throw new IllegalArgumentException("Status é obrigatório");
+        if (status == Status.INATIVO) {
+            contaAcessoRepository.findByPessoaId(id).ifPresent(conta -> {
+                boolean inativaUltimoAdministrador = conta.getStatus() == StatusContaAcesso.ATIVA
+                        && conta.possuiPerfil(PerfilAcesso.ADMINISTRADOR)
+                        && contaAcessoRepository.contarContasAtivasComPerfil(
+                                PerfilAcesso.ADMINISTRADOR,
+                                StatusContaAcesso.ATIVA,
+                                Status.ATIVO) <= 1;
+                if (inativaUltimoAdministrador) {
+                    throw new IllegalArgumentException(
+                            "O sistema deve manter ao menos um administrador ativo");
+                }
+            });
+        }
         if (status == Status.ATIVO) pessoa.ativar(); else pessoa.inativar();
         return pessoa;
     }

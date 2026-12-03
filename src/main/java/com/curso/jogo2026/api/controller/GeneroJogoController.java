@@ -130,7 +130,7 @@ public class GeneroJogoController {
         return mapper.toResponse(service.alterarStatus(id, request.status()));
     }
 
-    @Operation(summary = "Excluir gênero", description = "Remove o gênero somente quando nenhum jogo estiver associado.")
+    @Operation(summary = "Excluir gênero", description = "Requer perfil ADMINISTRADOR; remove o gênero somente quando nenhum jogo estiver associado.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Gênero excluído; resposta sem corpo"),
             @ApiResponse(responseCode = "404", description = "Gênero não encontrado",

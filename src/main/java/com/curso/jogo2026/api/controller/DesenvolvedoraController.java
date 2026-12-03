@@ -112,7 +112,7 @@ public class DesenvolvedoraController {
         return mapper.toResponse(alterada);
     }
 
-    @Operation(summary = "Excluir desenvolvedora", description = "Exclui somente quando nenhum jogo estiver associado.")
+    @Operation(summary = "Excluir desenvolvedora", description = "Requer perfil ADMINISTRADOR; exclui somente quando nenhum jogo estiver associado.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Desenvolvedora excluída; resposta sem corpo"),
             @ApiResponse(responseCode = "404", description = "Desenvolvedora não encontrada",

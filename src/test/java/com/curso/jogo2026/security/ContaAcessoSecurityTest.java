@@ -2,10 +2,11 @@ package com.curso.jogo2026.security;
 
 import com.curso.jogo2026.domain.ContaAcesso;
 import com.curso.jogo2026.domain.DocumentoFiscal;
+import com.curso.jogo2026.domain.PerfilAcesso;
 import com.curso.jogo2026.domain.Pessoa;
+import com.curso.jogo2026.domain.StatusContaAcesso;
 import com.curso.jogo2026.repository.ContaAcessoRepository;
 import com.curso.jogo2026.repository.PessoaRepository;
-import com.curso.jogo2026.service.ContaAcessoService;
 import com.curso.jogo2026.service.PessoaService;
 import java.time.Clock;
 import java.time.Instant;
@@ -20,6 +21,8 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.JwtException;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,7 +51,6 @@ class ContaAcessoSecurityTest {
 
     @Autowired MockMvc mockMvc;
     @Autowired PessoaService pessoaService;
-    @Autowired ContaAcessoService contaAcessoService;
     @Autowired ContaAcessoRepository contaAcessoRepository;
     @Autowired PessoaRepository pessoaRepository;
     @Autowired PasswordEncoder passwordEncoder;
@@ -67,7 +69,7 @@ class ContaAcessoSecurityTest {
     }
 
     @Test
-    void permiteCadastrarPessoaSemCredencialParaBootstrap() throws Exception {
+    void rejeitaCadastroPublicoDePessoa() throws Exception {
         long marker = System.nanoTime();
         String cpf = cpfUnico(marker);
         mockMvc.perform(post("/api/pessoas")
@@ -75,16 +77,17 @@ class ContaAcessoSecurityTest {
                         .content("""
                                 {"nome":"Pessoa inicial","email":"bootstrap-%d@example.com","cpf":"%s"}
                                 """.formatted(marker, cpf)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.cpf").value(cpf));
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
-    void criaContaPublicamenteEmiteJwtEPermiteConsultaComBearer() throws Exception {
+    void permiteCriarContaSomenteParaAdministrador() throws Exception {
         Pessoa pessoa = criarPessoa();
+        ContaAcesso admin = criarContaComPerfil(PerfilAcesso.ADMINISTRADOR);
         String login = "operador." + System.nanoTime();
 
         mockMvc.perform(post("/api/contas-acesso")
+                        .header("Authorization", "Bearer " + obterToken(admin.getLogin(), SENHA))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"pessoaId":%d,"login":"%s","senha":"%s"}
@@ -113,6 +116,44 @@ class ContaAcessoSecurityTest {
                 .andExpect(jsonPath("$.login").value(login))
                 .andExpect(jsonPath("$.senha").doesNotExist())
                 .andExpect(jsonPath("$.senhaHash").doesNotExist());
+    }
+
+    @Test
+    void operadorRecebe403AoTentarCriarConta() throws Exception {
+        ContaAcesso operador = criarConta();
+        Pessoa pessoa = criarPessoa();
+        mockMvc.perform(post("/api/contas-acesso")
+                        .header("Authorization", "Bearer " + obterToken(operador.getLogin(), SENHA))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"pessoaId":%d,"login":"novo.operador.%d","senha":"%s"}
+                                """.formatted(pessoa.getId(), System.nanoTime(), SENHA)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void administradorNaoPodeBloquearAPropriaContaOuUltimoAdministrador() throws Exception {
+        ContaAcesso admin = criarContaComPerfil(PerfilAcesso.ADMINISTRADOR);
+        String token = obterToken(admin.getLogin(), SENHA);
+        mockMvc.perform(put("/api/contas-acesso/{id}/status", admin.getId())
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"BLOQUEADA\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void operadorPodeUsarRotaCotidianaMasNaoAdministrarPerfis() throws Exception {
+        ContaAcesso operador = criarConta();
+        String token = obterToken(operador.getLogin(), SENHA);
+        mockMvc.perform(get("/api/jogos")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+        mockMvc.perform(put("/api/contas-acesso/{id}/perfis", operador.getId())
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"perfis\":[\"OPERADOR\",\"ADMINISTRADOR\"]}"))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -146,7 +187,8 @@ class ContaAcessoSecurityTest {
                 new ImmutableSecret<>(new SecretKeySpec(chaveDiferente, "HmacSHA256")));
         Instant instante = jwtClock.instant();
         String tokenAssinadoComOutraChave = encoderComOutraChave.encode(
-                JwtEncoderParameters.from(JwtClaimsSet.builder()
+                JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(),
+                        JwtClaimsSet.builder()
                         .issuer("https://gameport.test")
                         .subject("operador-teste")
                         .id("assinatura-invalida")
@@ -160,6 +202,7 @@ class ContaAcessoSecurityTest {
 
         Instant now = jwtClock.instant();
         String tokenExpirado = jwtEncoder.encode(JwtEncoderParameters.from(
+                JwsHeader.with(MacAlgorithm.HS256).build(),
                 JwtClaimsSet.builder()
                         .issuer("https://gameport.test")
                         .subject("operador-teste")
@@ -211,9 +254,17 @@ class ContaAcessoSecurityTest {
     }
 
     private ContaAcesso criarConta() {
+        return criarContaComPerfil(PerfilAcesso.OPERADOR);
+    }
+
+    private ContaAcesso criarContaComPerfil(PerfilAcesso perfil) {
         Pessoa pessoa = criarPessoa();
-        return contaAcessoService.cadastrar(
-                pessoa.getId(), "operador." + System.nanoTime(), SENHA);
+        ContaAcesso conta = new ContaAcesso(
+                pessoa, "conta." + System.nanoTime(), passwordEncoder.encode(SENHA));
+        if (perfil == PerfilAcesso.ADMINISTRADOR) {
+            conta.substituirPerfis(java.util.Set.of(PerfilAcesso.OPERADOR, PerfilAcesso.ADMINISTRADOR));
+        }
+        return contaAcessoRepository.save(conta);
     }
 
     private Pessoa criarPessoa() {
