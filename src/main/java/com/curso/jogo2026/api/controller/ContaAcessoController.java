@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -38,8 +39,11 @@ public class ContaAcessoController {
     @SecurityRequirements
     @Operation(summary = "Criar conta OPERADOR", description = "Operação reservada ao perfil ADMINISTRADOR; armazena somente hash da senha.")
     public ResponseEntity<ContaAcessoResponse> cadastrar(
-            @Valid @RequestBody ContaAcessoRequest request) {
-        var conta = service.cadastrar(request.pessoaId(), request.login(), request.senha());
+            @Valid @RequestBody ContaAcessoRequest request,
+            Authentication authentication,
+            HttpServletRequest servletRequest) {
+        var conta = service.cadastrar(request.pessoaId(), request.login(), request.senha(),
+                authentication.getName(), servletRequest.getRemoteAddr());
         return ResponseEntity.created(URI.create("/api/contas-acesso/" + conta.getId()))
                 .body(mapper.toResponse(conta));
     }
@@ -54,8 +58,10 @@ public class ContaAcessoController {
     @Operation(summary = "Alterar a própria senha")
     public ResponseEntity<Void> alterarSenha(
             Authentication authentication,
-            @Valid @RequestBody AlterarSenhaContaAcessoRequest request) {
-        service.alterarSenha(authentication.getName(), request.senhaAtual(), request.novaSenha());
+            @Valid @RequestBody AlterarSenhaContaAcessoRequest request,
+            HttpServletRequest servletRequest) {
+        service.alterarSenha(authentication.getName(), request.senhaAtual(),
+                request.novaSenha(), servletRequest.getRemoteAddr());
         return ResponseEntity.noContent().build();
     }
 
@@ -63,8 +69,11 @@ public class ContaAcessoController {
     @Operation(summary = "Alterar perfis de uma conta", description = "Operação reservada ao perfil ADMINISTRADOR.")
     public ContaAcessoResponse alterarPerfis(
             @PathVariable Long id,
-            @Valid @RequestBody PerfisContaAcessoRequest request) {
-        return mapper.toResponse(service.alterarPerfis(id, request.perfis()));
+            @Valid @RequestBody PerfisContaAcessoRequest request,
+            Authentication authentication,
+            HttpServletRequest servletRequest) {
+        return mapper.toResponse(service.alterarPerfis(id, request.perfis(),
+                authentication.getName(), servletRequest.getRemoteAddr()));
     }
 
     @PutMapping("/{id}/status")
@@ -72,7 +81,9 @@ public class ContaAcessoController {
     public ContaAcessoResponse alterarStatus(
             @PathVariable Long id,
             Authentication authentication,
-            @Valid @RequestBody StatusContaAcessoRequest request) {
-        return mapper.toResponse(service.alterarStatus(id, request.status(), authentication.getName()));
+            @Valid @RequestBody StatusContaAcessoRequest request,
+            HttpServletRequest servletRequest) {
+        return mapper.toResponse(service.alterarStatus(id, request.status(),
+                authentication.getName(), servletRequest.getRemoteAddr()));
     }
 }

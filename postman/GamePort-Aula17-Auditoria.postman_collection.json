@@ -1,0 +1,72 @@
+{
+  "info": {
+    "name": "GamePort - Aula 17 Auditoria e proteção",
+    "description": "Execute em ordem contra o banco de teste. Informe logins existentes para operador e administrador; as cinco falhas bloqueiam temporariamente o operador.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "operatorLogin", "value": "" },
+    { "key": "operatorPassword", "value": "" },
+    { "key": "adminLogin", "value": "" },
+    { "key": "adminPassword", "value": "" },
+    { "key": "accessToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01 - Login válido do operador (inicia ou zera contador)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"login\": \"{{operatorLogin}}\",\n  \"senha\": \"{{operatorPassword}}\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/autenticacao/login"
+      },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Login aceito', () => pm.response.to.have.status(200));", "if (pm.response.code === 200) pm.collectionVariables.set('accessToken', pm.response.json().accessToken);"] } }]
+    },
+    {
+      "name": "02 - Falha de login 1 (esperado 401)",
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"login\": \"{{operatorLogin}}\",\n  \"senha\": \"senha-incorreta-aula17\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/autenticacao/login" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Credenciais inválidas', () => pm.response.to.have.status(401));", "pm.test('Mensagem genérica', () => pm.expect(pm.response.json().message).to.eql('Login ou senha inválidos'));"] } }]
+    },
+    {
+      "name": "03 - Falha de login 2 (esperado 401)",
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"login\": \"{{operatorLogin}}\",\n  \"senha\": \"senha-incorreta-aula17\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/autenticacao/login" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Credenciais inválidas', () => pm.response.to.have.status(401));"] } }]
+    },
+    {
+      "name": "04 - Falha de login 3 (esperado 401)",
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"login\": \"{{operatorLogin}}\",\n  \"senha\": \"senha-incorreta-aula17\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/autenticacao/login" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Credenciais inválidas', () => pm.response.to.have.status(401));"] } }]
+    },
+    {
+      "name": "05 - Falha de login 4 (esperado 401)",
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"login\": \"{{operatorLogin}}\",\n  \"senha\": \"senha-incorreta-aula17\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/autenticacao/login" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Credenciais inválidas', () => pm.response.to.have.status(401));"] } }]
+    },
+    {
+      "name": "06 - Falha de login 5 ativa bloqueio (esperado 401)",
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"login\": \"{{operatorLogin}}\",\n  \"senha\": \"senha-incorreta-aula17\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/autenticacao/login" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Quinta falha retorna 401', () => pm.response.to.have.status(401));", "pm.test('Mensagem permanece genérica', () => pm.expect(pm.response.json().message).to.eql('Login ou senha inválidos'));"] } }]
+    },
+    {
+      "name": "07 - Senha correta durante bloqueio (esperado 401)",
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"login\": \"{{operatorLogin}}\",\n  \"senha\": \"{{operatorPassword}}\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/autenticacao/login" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Conta bloqueada retorna 401 mesmo com senha correta', () => pm.response.to.have.status(401));", "pm.test('Resposta não revela o bloqueio', () => pm.expect(pm.response.json().message).to.eql('Login ou senha inválidos'));"] } }]
+    },
+    {
+      "name": "08 - Login administrador (obter token)",
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"login\": \"{{adminLogin}}\",\n  \"senha\": \"{{adminPassword}}\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/autenticacao/login" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Login administrador aceito', () => pm.response.to.have.status(200));", "if (pm.response.code === 200) pm.collectionVariables.set('accessToken', pm.response.json().accessToken);"] } }]
+    },
+    {
+      "name": "09 - Consultar eventos (ADMINISTRADOR)",
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": "{{baseUrl}}/api/auditoria-seguranca?page=0&size=20" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Consulta autorizada', () => pm.response.to.have.status(200));", "pm.test('Página contém eventos sem hashes', () => { const body = pm.response.json(); pm.expect(body.conteudo).to.be.an('array'); pm.expect(JSON.stringify(body)).not.to.match(/identificadorHash|token_hash|senha/); });"] } }]
+    },
+    {
+      "name": "10 - Filtrar falhas e bloqueios",
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": "{{baseUrl}}/api/auditoria-seguranca?page=0&size=20&tipo=LOGIN_FALHA" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Filtro de auditoria funciona', () => pm.response.to.have.status(200));", "pm.test('Resultados do filtro são LOGIN_FALHA', () => pm.response.json().conteudo.forEach(e => pm.expect(e.tipo).to.eql('LOGIN_FALHA')));"] } }]
+    }
+  ]
+}

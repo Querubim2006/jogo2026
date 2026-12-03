@@ -1,6 +1,7 @@
 package com.curso.jogo2026.service;
 
 import com.curso.jogo2026.domain.ContaAcesso;
+import com.curso.jogo2026.domain.TipoEventoSeguranca;
 import com.curso.jogo2026.domain.Pessoa;
 import com.curso.jogo2026.domain.PerfilAcesso;
 import com.curso.jogo2026.domain.Status;
@@ -22,19 +23,29 @@ public class ContaAcessoService {
     private final ContaAcessoRepository contaRepository;
     private final PessoaRepository pessoaRepository;
     private final PasswordEncoder passwordEncoder;
+    private final AuditoriaSegurancaService auditoria;
 
     public ContaAcessoService(
             ContaAcessoRepository contaRepository,
             PessoaRepository pessoaRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            AuditoriaSegurancaService auditoria) {
         this.contaRepository = contaRepository;
         this.pessoaRepository = pessoaRepository;
         this.passwordEncoder = passwordEncoder;
+        this.auditoria = auditoria;
     }
 
     @Transactional
     @PreAuthorize("hasRole('ADMINISTRADOR')")
     public ContaAcesso cadastrar(Long pessoaId, String login, String senha) {
+        return cadastrar(pessoaId, login, senha, null, null);
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    public ContaAcesso cadastrar(Long pessoaId, String login, String senha,
+            String loginAdministrador, String enderecoOrigem) {
         String loginNormalizado = normalizarLogin(login);
         validarSenha(senha);
         Pessoa pessoa = pessoaRepository.findById(pessoaId)
@@ -48,15 +59,25 @@ public class ContaAcessoService {
         if (contaRepository.existsByLoginIgnoreCase(loginNormalizado)) {
             throw new RecursoDuplicadoException("Login já cadastrado");
         }
-        return contaRepository.save(new ContaAcesso(
+        ContaAcesso criada = contaRepository.save(new ContaAcesso(
                 pessoa,
                 loginNormalizado,
                 passwordEncoder.encode(senha)));
+        auditoria.registrar(TipoEventoSeguranca.CONTA_CRIADA,
+                buscarAtorId(loginAdministrador), criada.getId(), null, enderecoOrigem);
+        return criada;
     }
 
     @Transactional
     @PreAuthorize("hasRole('ADMINISTRADOR')")
     public ContaAcesso alterarPerfis(Long id, Set<PerfilAcesso> perfis) {
+        return alterarPerfis(id, perfis, null, null);
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    public ContaAcesso alterarPerfis(Long id, Set<PerfilAcesso> perfis,
+            String loginAdministrador, String enderecoOrigem) {
         ContaAcesso conta = buscarPorId(id);
         if (perfis == null || perfis.isEmpty()) {
             throw new IllegalArgumentException("Informe ao menos um perfil");
@@ -70,12 +91,21 @@ public class ContaAcessoService {
                     "O sistema deve manter ao menos um administrador ativo");
         }
         conta.substituirPerfis(perfis);
+        auditoria.registrar(TipoEventoSeguranca.PERFIS_ALTERADOS,
+                buscarAtorId(loginAdministrador), conta.getId(), null, enderecoOrigem);
         return conta;
     }
 
     @Transactional
     @PreAuthorize("hasRole('ADMINISTRADOR')")
     public ContaAcesso alterarStatus(Long id, StatusContaAcesso novoStatus, String loginAdministrador) {
+        return alterarStatus(id, novoStatus, loginAdministrador, null);
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    public ContaAcesso alterarStatus(Long id, StatusContaAcesso novoStatus,
+            String loginAdministrador, String enderecoOrigem) {
         if (novoStatus == null) throw new IllegalArgumentException("Status é obrigatório");
         ContaAcesso conta = buscarPorId(id);
         if (novoStatus == StatusContaAcesso.BLOQUEADA) {
@@ -93,6 +123,8 @@ public class ContaAcessoService {
         } else {
             conta.ativar();
         }
+        auditoria.registrar(TipoEventoSeguranca.STATUS_ALTERADO,
+                buscarAtorId(loginAdministrador), conta.getId(), null, enderecoOrigem);
         return conta;
     }
 
@@ -116,6 +148,12 @@ public class ContaAcessoService {
 
     @Transactional
     public void alterarSenha(String login, String senhaAtual, String novaSenha) {
+        alterarSenha(login, senhaAtual, novaSenha, null);
+    }
+
+    @Transactional
+    public void alterarSenha(String login, String senhaAtual, String novaSenha,
+            String enderecoOrigem) {
         ContaAcesso conta = contaRepository.findByLoginIgnoreCase(normalizarLogin(login))
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Conta de acesso não encontrada"));
         validarSenha(novaSenha);
@@ -126,6 +164,14 @@ public class ContaAcessoService {
             throw new IllegalArgumentException("Nova senha deve ser diferente da atual");
         }
         conta.alterarSenha(passwordEncoder.encode(novaSenha));
+        auditoria.registrar(TipoEventoSeguranca.SENHA_ALTERADA,
+                conta.getId(), conta.getId(), null, enderecoOrigem);
+    }
+
+    private Long buscarAtorId(String login) {
+        if (login == null || login.isBlank()) return null;
+        return contaRepository.findByLoginIgnoreCase(normalizarLogin(login))
+                .map(ContaAcesso::getId).orElse(null);
     }
 
     private static String normalizarLogin(String login) {
