@@ -19,7 +19,8 @@ import com.curso.jogo2026.service.AdministradorInicialProperties;
 
 @Configuration
 @EnableMethodSecurity
-@EnableConfigurationProperties({AdministradorInicialProperties.class, RefreshTokenProperties.class})
+@EnableConfigurationProperties({AdministradorInicialProperties.class,
+        RefreshTokenProperties.class, ProtecaoAutenticacaoProperties.class})
 public class SecurityConfig {
     @Bean
     PasswordEncoder passwordEncoder() {
@@ -52,6 +53,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/autenticacao/refresh",
                                 "/api/autenticacao/logout")
                         .permitAll()
+                        .requestMatchers("/api/auditoria-seguranca/**")
+                        .hasRole("ADMINISTRADOR")
                         .requestMatchers(HttpMethod.POST, "/api/contas-acesso")
                         .hasRole("ADMINISTRADOR")
                         .requestMatchers("/api/contas-acesso/*/perfis", "/api/contas-acesso/*/status")

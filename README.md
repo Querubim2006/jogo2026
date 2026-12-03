@@ -62,3 +62,7 @@ $bytes = New-Object byte[] 32
 ```
 
 Cole o valor no `.env` (`JWT_SECRET=...`). Não compartilhe nem versione esse arquivo. Para testar a etapa, importe `postman/GamePort-Aula13-JWT.postman_collection.json` e execute os requests em ordem. Os testes automatizados rodam no perfil `test`; não use a base de desenvolvimento para os testes da suíte.
+## Aula 17 — auditoria e proteção da autenticação
+
+A API agora bloqueia temporariamente tentativas repetidas de login e registra eventos de segurança sem guardar credenciais ou tokens. Veja [`docs/aula17-gameport.md`](docs/aula17-gameport.md) para configuração, consulta administrativa e os exercícios Postman. Importe [`postman/GamePort-Aula17-Auditoria.postman_collection.json`](postman/GamePort-Aula17-Auditoria.postman_collection.json) e use somente `jogos2026_test` nos testes.
+

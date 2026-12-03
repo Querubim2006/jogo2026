@@ -1,8 +1,8 @@
 package com.curso.jogo2026.service;
 
-import com.curso.jogo2026.config.JwtProperties;
 import com.curso.jogo2026.config.RefreshTokenProperties;
 import com.curso.jogo2026.domain.ContaAcesso;
+import com.curso.jogo2026.domain.TipoEventoSeguranca;
 import com.curso.jogo2026.domain.MotivoRevogacaoRefreshToken;
 import com.curso.jogo2026.domain.PerfilAcesso;
 import com.curso.jogo2026.domain.SessaoRefreshToken;
@@ -35,97 +35,132 @@ public class SessaoAutenticacaoService {
     private final RefreshTokenProperties properties;
     private final Clock clock;
     private final SecureRandom secureRandom;
+    private final AuditoriaSegurancaService auditoria;
+    private final ProtecaoAutenticacaoService protecaoAutenticacaoService;
 
     public SessaoAutenticacaoService(ContaAcessoRepository contaRepository,
             SessaoRefreshTokenRepository sessaoRepository, TokenService tokenService,
-            RefreshTokenProperties properties, Clock clock, SecureRandom secureRandom) {
+            RefreshTokenProperties properties, Clock clock, SecureRandom secureRandom,
+            AuditoriaSegurancaService auditoria,
+            ProtecaoAutenticacaoService protecaoAutenticacaoService) {
         this.contaRepository = contaRepository;
         this.sessaoRepository = sessaoRepository;
         this.tokenService = tokenService;
         this.properties = properties;
         this.clock = clock;
         this.secureRandom = secureRandom;
+        this.auditoria = auditoria;
+        this.protecaoAutenticacaoService = protecaoAutenticacaoService;
     }
 
     @Transactional
-    public TokensAutenticacao iniciar(Authentication authentication) {
+    public TokensAutenticacao iniciar(Authentication authentication, String enderecoOrigem) {
         ContaAcesso conta = contaRepository.findDetalhadaByLoginIgnoreCase(authentication.getName())
                 .orElseThrow(RefreshTokenInvalidoException::new);
         Instant agora = clock.instant();
-        return emitirPar(conta, authentication, UUID.randomUUID().toString(), agora,
+        TokensAutenticacao tokens = emitirPar(conta, authentication,
+                UUID.randomUUID().toString(), agora,
                 agora.plus(properties.absoluteExpiration()));
+        protecaoAutenticacaoService.registrarSucesso(
+                authentication.getName(), conta.getId(), enderecoOrigem);
+        return tokens;
     }
 
     @Transactional(noRollbackFor = RefreshTokenInvalidoException.class)
-    public TokensAutenticacao renovar(String refreshToken) {
+    public TokensAutenticacao renovar(String refreshToken, String enderecoOrigem) {
         if (refreshToken == null || refreshToken.isBlank()) {
-            throw new RefreshTokenInvalidoException();
+            return falhaRefresh(null, enderecoOrigem);
         }
         String hash = calcularHash(refreshToken);
         SessaoRefreshToken referencia = sessaoRepository.findByTokenHash(hash)
-                .orElseThrow(RefreshTokenInvalidoException::new);
+                .orElse(null);
+        if (referencia == null) return falhaRefresh(null, enderecoOrigem);
 
         // Serializa renovações da mesma conta. Assim um replay de geração antiga
         // não corre em paralelo com a rotação do token atual da família.
-        contaRepository.buscarPorIdParaAtualizacao(referencia.getConta().getId())
-                .orElseThrow(RefreshTokenInvalidoException::new);
+        Long contaId = referencia.getConta().getId();
+        if (contaRepository.buscarPorIdParaAtualizacao(contaId).isEmpty()) {
+            return falhaRefresh(contaId, enderecoOrigem);
+        }
         SessaoRefreshToken sessao = sessaoRepository.buscarPorHashParaAtualizacao(hash)
-                .orElseThrow(RefreshTokenInvalidoException::new);
+                .orElse(null);
+        if (sessao == null) return falhaRefresh(contaId, enderecoOrigem);
         Instant agora = clock.instant();
 
         if (sessao.estaUtilizada()) {
             revogarFamilia(sessao.getFamiliaId(), agora,
                     MotivoRevogacaoRefreshToken.REUTILIZACAO);
-            throw new RefreshTokenInvalidoException();
+            return falhaRefresh(contaId, enderecoOrigem);
         }
         if (sessao.estaRevogada()) {
-            throw new RefreshTokenInvalidoException();
+            return falhaRefresh(contaId, enderecoOrigem);
         }
         if (!agora.isBefore(sessao.getExpiraEm())) {
             revogarFamilia(sessao.getFamiliaId(), agora,
                     MotivoRevogacaoRefreshToken.EXPIRACAO_ABSOLUTA);
-            throw new RefreshTokenInvalidoException();
+            return falhaRefresh(contaId, enderecoOrigem);
         }
         if (sessao.expirouPorInatividade(agora, properties.idleTimeout())) {
             revogarFamilia(sessao.getFamiliaId(), agora,
                     MotivoRevogacaoRefreshToken.INATIVIDADE);
-            throw new RefreshTokenInvalidoException();
+            return falhaRefresh(contaId, enderecoOrigem);
         }
 
         ContaAcesso conta = contaRepository.findDetalhadaById(sessao.getConta().getId())
-                .orElseThrow(RefreshTokenInvalidoException::new);
+                .orElse(null);
+        if (conta == null) return falhaRefresh(contaId, enderecoOrigem);
         if (!conta.podeAutenticar()) {
             revogarFamilia(sessao.getFamiliaId(), agora,
                     MotivoRevogacaoRefreshToken.CONTA_INATIVA);
-            throw new RefreshTokenInvalidoException();
+            return falhaRefresh(contaId, enderecoOrigem);
         }
 
         sessao.marcarUtilizada(agora);
         Authentication authentication = criarAuthentication(conta);
-        return emitirPar(conta, authentication, sessao.getFamiliaId(), agora,
-                sessao.getExpiraEm());
+        TokensAutenticacao tokens = emitirPar(conta, authentication,
+                sessao.getFamiliaId(), agora, sessao.getExpiraEm());
+        auditoria.registrar(TipoEventoSeguranca.REFRESH_SUCESSO,
+                conta.getId(), conta.getId(), null, enderecoOrigem);
+        return tokens;
     }
 
     @Transactional
-    public void encerrar(String refreshToken) {
-        if (refreshToken == null || refreshToken.isBlank()) return;
-        String hash = calcularHash(refreshToken);
-        SessaoRefreshToken referencia = sessaoRepository.findByTokenHash(hash).orElse(null);
-        if (referencia == null) return;
-        contaRepository.buscarPorIdParaAtualizacao(referencia.getConta().getId());
-        sessaoRepository.buscarPorHashParaAtualizacao(hash).ifPresent(sessao ->
-                revogarFamilia(sessao.getFamiliaId(), clock.instant(),
-                        MotivoRevogacaoRefreshToken.LOGOUT));
+    public void encerrar(String refreshToken, String enderecoOrigem) {
+        Long contaId = null;
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            String hash = calcularHash(refreshToken);
+            SessaoRefreshToken referencia = sessaoRepository.findByTokenHash(hash).orElse(null);
+            if (referencia != null) {
+                contaId = referencia.getConta().getId();
+                contaRepository.buscarPorIdParaAtualizacao(contaId);
+                Long alvo = contaId;
+                sessaoRepository.buscarPorHashParaAtualizacao(hash).ifPresent(sessao ->
+                        revogarFamilia(sessao.getFamiliaId(), clock.instant(),
+                                MotivoRevogacaoRefreshToken.LOGOUT));
+                auditoria.registrar(TipoEventoSeguranca.LOGOUT,
+                        contaId, alvo, null, enderecoOrigem);
+                return;
+            }
+        }
+        auditoria.registrar(TipoEventoSeguranca.LOGOUT, null, null, null, enderecoOrigem);
     }
 
     @Transactional
-    public void encerrarTodas(String login) {
+    public void encerrarTodas(String login, String enderecoOrigem) {
         ContaAcesso conta = contaRepository.findDetalhadaByLoginIgnoreCase(login)
                 .orElseThrow(RefreshTokenInvalidoException::new);
         contaRepository.buscarPorIdParaAtualizacao(conta.getId());
         Instant agora = clock.instant();
         sessaoRepository.buscarNaoRevogadasDaConta(conta.getId()).forEach(sessao ->
                 sessao.revogar(agora, MotivoRevogacaoRefreshToken.LOGOUT_GLOBAL));
+        auditoria.registrar(TipoEventoSeguranca.LOGOUT_GLOBAL,
+                conta.getId(), conta.getId(), null, enderecoOrigem);
+    }
+
+    private TokensAutenticacao falhaRefresh(Long contaId, String enderecoOrigem) {
+        auditoria.registrar(TipoEventoSeguranca.REFRESH_FALHA,
+                null, contaId, null, enderecoOrigem);
+        throw new RefreshTokenInvalidoException();
     }
 
     private TokensAutenticacao emitirPar(ContaAcesso conta, Authentication authentication,
